@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duelo de Magos: Batalla Total</title>
+    <style>
+        /* --- ESTILOS VISUALES (CSS) --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a1a1a;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 800px;
+            height: 600px;
+            position: relative;
+            background-color: #000;
+            border: 4px solid #4a2c68;
+            box-shadow: 0 0 30px #8a4fff;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Pantallas */
+        .screen {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .active { display: flex; }
+
+        /* Pantalla Inicio */
+        #start-screen {
+            background-image: url('Duelo_Magos.jpg');
+            background-size: cover;
+            background-position: center;
+        }
+
+        .panel {
+            background: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 15px;
+            border: 3px solid #a64dff;
+            box-shadow: 0 0 20px black;
+        }
+
+        input, select, button {
+            padding: 12px;
+            margin: 10px;
+            font-size: 16px;
+            border-radius: 5px;
+            border: none;
+            outline: none;
+        }
+
+        button {
+            background-color: #6200ea;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            border: 2px solid #8e44ad;
+            transition: 0.2s;
+        }
+
+        button:hover { background-color: #a64dff; transform: scale(1.05); }
+
+        /* Pantalla Batalla */
+        #battle-screen {
+            background-image: url('Pista_de _duelo.jpg');
+            background-size: cover;
+            background-position: center;
+            justify-content: space-between;
+        }
+
+        #battle-ui-top {
+            background: linear-gradient(to bottom, rgba(0,0,0,0.9), transparent);
+            width: 100%;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 1em;
+            text-shadow: 2px 2px 2px black;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        .stats-box {
+            width: 280px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .player-stats {
+            text-align: left;
+            border-left: 3px solid #6200ea;
+            background: linear-gradient(to right, rgba(98, 0, 234, 0.3), transparent);
+        }
+
+        .enemy-stats {
+            text-align: right;
+            border-right: 3px solid #ff3333;
+            background: linear-gradient(to left, rgba(255, 51, 51, 0.3), transparent);
+        }
+
+        /* Barras de Escudo */
+        .escudo-wrapper {
+            width: 100%;
+            background-color: #444;
+            border: 1px solid #fff;
+            height: 12px;
+            margin-top: 5px;
+            display: block;
+        }
+        
+        .bar-fill {
+            width: 100%;
+            height: 100%;
+            transition: width 0.5s, background-color 0.5s;
+        }
+
+        #player-bar { background-color: #6200ea; } /* Morado para ti */
+        #enemy-bar { background-color: #00d2ff; } /* Azul para enemigo */
+
+        /* Zona de personajes */
+        #character-area {
+            position: relative;
+            height: 400px;
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 0 50px;
+            box-sizing: border-box;
+        }
+
+        .fighter {
+            max-height: 320px;
+            transition: transform 0.2s;
+            filter: drop-shadow(0 0 10px rgba(255, 255, 255, 0.5));
+        }
+
+        /* Espejo para el enemigo */
+        #enemy-img {
+            transform: scaleX(-1);
+            filter: drop-shadow(0 0 10px rgba(255, 0, 0, 0.6));
+        }
+
+        /* --- ANIMACIONES --- */
+        
+        /* Ataque Jugador (salta hacia derecha) */
+        .attack-player { animation: animPlayerAttack 0.3s forwards; }
+        @keyframes animPlayerAttack {
+            0% { transform: translateX(0); }
+            50% { transform: translateX(30px) translateY(-20px); }
+            100% { transform: translateX(0); }
+        }
+
+        /* Ataque Enemigo (salta hacia izquierda manteniento el espejo) */
+        .attack-enemy { animation: animEnemyAttack 0.3s forwards; }
+        @keyframes animEnemyAttack {
+            0% { transform: scaleX(-1) translateX(0); }
+            50% { transform: scaleX(-1) translateX(30px) translateY(-20px); } /* Positivo porque está invertido */
+            100% { transform: scaleX(-1) translateX(0); }
+        }
+
+        /* Recibir Golpe (Temblor) */
+        .shake { animation: shake 0.5s; }
+        .hit-red { animation: hitFlash 0.4s; }
+
+        @keyframes shake {
+            0% { transform: translate(0, 0); } /* Se ajustará dinámicamente si es enemigo */
+            25% { transform: translate(-10px, 0); }
+            75% { transform: translate(10px, 0); }
+            100% { transform: translate(0, 0); }
+        }
+
+        /* Shake específico para enemigo (mantiene el scaleX) */
+        .shake-enemy { animation: shakeEnemy 0.5s; }
+        @keyframes shakeEnemy {
+            0% { transform: translate(0, 0) scaleX(-1); }
+            25% { transform: translate(-10px, 0) scaleX(-1); }
+            75% { transform: translate(10px, 0) scaleX(-1); }
+            100% { transform: translate(0, 0) scaleX(-1); }
+        }
+
+        @keyframes hitFlash {
+            0% { filter: brightness(1) drop-shadow(0 0 10px red); }
+            50% { filter: brightness(0.5) sepia(1) hue-rotate(-50deg) saturate(5) drop-shadow(0 0 30px red); }
+            100% { filter: brightness(1) drop-shadow(0 0 10px red); }
+        }
+
+        /* UI Inferior */
+        #dialog-box {
+            background: rgba(0, 0, 0, 0.85);
+            width: 90%;
+            height: 100px;
+            margin-bottom: 20px;
+            border: 2px solid white;
+            padding: 20px;
+            font-size: 18px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <div id="start-screen" class="screen active">
+        <div class="panel">
+            <h1>🔮 DUELO A MUERTE 🔮</h1>
+            <p>El enemigo devolverá tus golpes...</p>
+            
+            <label>Elige tu avatar:</label><br>
+            <select id="genero">
+                <option value="hombre">Brujo (Hombre)</option>
+                <option value="mujer">Bruja (Mujer)</option>
+            </select><br>
+            
+            <label>Introduce tu edad:</label><br>
+            <input type="number" id="edadInput" placeholder="Ej: 25"><br>
+            
+            <button onclick="iniciarDuelo()">¡FIGHT!</button>
+        </div>
+    </div>
+
+    <div id="battle-screen" class="screen">
+        <div id="battle-ui-top">
+            
+            <div class="stats-box player-stats">
+                <strong style="color:yellow; font-size: 1.2em;">TÚ</strong><br>
+                Clase: <span id="rango-txt">?</span> (Poder: <span id="poder-txt">?</span>)<br>
+                Escudo: <span id="player-shield-val">15</span>/15
+                <div class="escudo-wrapper"><div id="player-bar" class="bar-fill"></div></div>
+            </div>
+
+            <div class="stats-box enemy-stats">
+                <strong style="color:red; font-size: 1.2em;">RIVAL</strong><br>
+                <span id="enemy-desc">?</span> (Poder: <span id="enemy-power">?</span>)<br>
+                Escudo: <span id="enemy-shield-val">15</span>/15
+                <div class="escudo-wrapper"><div id="enemy-bar" class="bar-fill"></div></div>
+            </div>
+
+        </div>
+
+        <div id="character-area">
+            <img id="player-img" class="fighter" src="" alt="Jugador">
+            <div style="font-size: 50px; font-weight: bold; color: rgba(255,255,255,0.3); align-self: center;">VS</div>
+            <img id="enemy-img" class="fighter" src="" alt="Enemigo">
+        </div>
+
+        <div id="dialog-box">
+            <span id="mensaje-juego">Esperando inicio...</span>
+            <button id="btn-next" onclick="ejecutarTurnoCompleto()" style="display:none; padding: 10px 30px;">ATACAR >></button>
+        </div>
+    </div>
+
+    <div id="end-screen" class="screen" style="background-color: black;">
+        <h1 id="titulo-final">FIN</h1>
+        <p id="mensaje-final" style="font-size: 1.5em;"></p>
+        <button onclick="location.reload()">Reintentar</button>
+    </div>
+
+</div>
+
+<script>
+    // --- VARIABLES GLOBALES ---
+    let edadMago = 0;
+    let clasificacionMago = "";
+    let poder = 0;
+    let escudoJugador = 15;
+    
+    // Variables Enemigo
+    let edadEnemigo = 0;
+    let clasificacionEnemigo = "";
+    let poderEnemigo = 0;
+    let escudoEnemigo = 15;
+
+    let turnoActual = 1;
+    let generoJugador = "hombre";
+
+    // --- FUNCIONES AUXILIARES ---
+    function calcularRango(edad) {
+        if (edad < 30) return "Aprendiz";
+        else if (edad >= 30 && edad <= 99) return "Hechicero";
+        else return "Archimago"; 
+    }
+
+    function calcularPoder(clasificacion) {
+        if (clasificacion === "Aprendiz") return 10;
+        else if (clasificacion === "Hechicero") return 15;
+        else if (clasificacion === "Archimago") return 20;
+        return 0;
+    }
+
+    // --- 1. INICIAR DUELO ---
+    function iniciarDuelo() {
+        let inputEdad = document.getElementById('edadInput').value;
+        generoJugador = document.getElementById('genero').value;
+
+        // JUGADOR
+        if (inputEdad === "") edadMago = 100;
+        else edadMago = parseInt(inputEdad);
+        clasificacionMago = calcularRango(edadMago);
+        poder = calcularPoder(clasificacionMago);
+        escudoJugador = 15; // Reset
+
+        document.getElementById('rango-txt').innerText = clasificacionMago;
+        document.getElementById('poder-txt').innerText = poder;
+        
+        // ENEMIGO (Aleatorio)
+        edadEnemigo = Math.floor(Math.random() * (120 - 18 + 1)) + 18;
+        clasificacionEnemigo = calcularRango(edadEnemigo);
+        poderEnemigo = calcularPoder(clasificacionEnemigo);
+        escudoEnemigo = 15; // Reset
+
+        document.getElementById('enemy-desc').innerText = `${clasificacionEnemigo} (${edadEnemigo} años)`;
+        document.getElementById('enemy-power').innerText = poderEnemigo;
+
+        // IMÁGENES
+        let playerImg = document.getElementById('player-img');
+        let enemyImg = document.getElementById('enemy-img');
+
+        if (generoJugador === "hombre") {
+            playerImg.src = "brujo.jpg";
+            enemyImg.src = "Bruja.jpg";
+        } else {
+            playerImg.src = "Bruja.jpg";
+            enemyImg.src = "brujo.jpg";
+        }
+
+        // MOSTRAR PANTALLA
+        document.getElementById('start-screen').classList.remove('active');
+        document.getElementById('battle-screen').classList.add('active');
+        escribirMensaje(`Duelo iniciado. Tu turno.`);
+        document.getElementById('btn-next').style.display = 'inline-block';
+        
+        // Resetear Barras UI
+        actualizarBarras();
+    }
+
+    // --- 2. SISTEMA DE COMBATE (TU ATAQUE + ATAQUE RIVAL) ---
+    function ejecutarTurnoCompleto() {
+        let btn = document.getElementById('btn-next');
+        btn.style.display = 'none'; // Bloquear botón hasta que termine el intercambio
+
+        // FASE 1: TU ATAQUE
+        tuAtaque(() => {
+            // Callback: Esto se ejecuta cuando tu ataque termina visualmente
+            
+            if (escudoEnemigo <= 0) {
+                finalizarJuego(); // Ganaste antes de que él respondiera
+                return;
+            }
+
+            // FASE 2: ATAQUE ENEMIGO
+            setTimeout(() => {
+                enemigoAtaque(() => {
+                    // Callback: Cuando el enemigo termina
+                    if (escudoJugador <= 0) {
+                        finalizarJuego(); // Te mató
+                        return;
+                    }
+
+                    // PREPARAR SIGUIENTE TURNO
+                    turnoActual++;
+                    if (turnoActual > 2) {
+                        finalizarJuego(); // Fin de los turnos reglamentarios
+                    } else {
+                        btn.innerText = "Siguiente Ronda >>";
+                        btn.style.display = 'inline-block';
+                        escribirMensaje("Ronda terminada. Prepárate.");
+                    }
+                });
+            }, 1000); // Espera 1 seg entre tu ataque y el suyo
+        });
+    }
+
+    // --- LÓGICA DE TU ATAQUE ---
+    function tuAtaque(callbackCuandoTermine) {
+        let playerImg = document.getElementById('player-img');
+        let enemyImg = document.getElementById('enemy-img');
+        let danio = 0;
+        let nombreHechizo = "";
+
+        // Definir daño y hechizo
+        if (turnoActual === 1) { 
+            danio = Math.floor(poder / 2); 
+            nombreHechizo = "Fuego";
+        } else { 
+            danio = Math.floor(poder / 3); 
+            nombreHechizo = "Rayo";
+        }
+
+        escribirMensaje(`Usas <strong>${nombreHechizo}</strong>...`);
+        
+        // Animación atacar
+        if(generoJugador === "hombre") playerImg.src = "ataque_brujo.jpg";
+        else playerImg.src = "ataque.jpg";
+        playerImg.classList.add('attack-player');
+
+        setTimeout(() => {
+            // Impacto
+            enemyImg.classList.add('hit-red', 'shake-enemy');
+            escudoEnemigo -= danio;
+            if(escudoEnemigo < 0) escudoEnemigo = 0;
+            actualizarBarras();
+            escribirMensaje(`¡Aciertas! Enemigo recibe -${danio}.`);
+
+            // Limpieza
+            setTimeout(() => {
+                if(generoJugador === "hombre") playerImg.src = "brujo.jpg";
+                else playerImg.src = "Bruja.jpg";
+                playerImg.classList.remove('attack-player');
+                enemyImg.classList.remove('hit-red', 'shake-enemy');
+                
+                callbackCuandoTermine(); // Avisar que terminé
+            }, 1000);
+        }, 800);
+    }
+
+    // --- LÓGICA DE ATAQUE ENEMIGO ---
+    function enemigoAtaque(callbackCuandoTermine) {
+        let playerImg = document.getElementById('player-img');
+        let enemyImg = document.getElementById('enemy-img');
+        
+        // El enemigo decide hechizo aleatorio o basado en turno (simétrico)
+        let danio = 0;
+        let nombreHechizo = "";
+        
+        if (turnoActual === 1) {
+            danio = Math.floor(poderEnemigo / 2);
+            nombreHechizo = "Fuego Oscuro";
+        } else {
+            danio = Math.floor(poderEnemigo / 3);
+            nombreHechizo = "Rayo Mortal";
+        }
+
+        escribirMensaje(`El rival lanza <strong>${nombreHechizo}</strong>...`);
+        
+        // Animación atacar (usamos la misma de ataque porque no tenemos ataque_enemigo específica, pero la volteamos)
+        // Nota: Si el enemigo es bruja, usamos ataque.jpg, si es brujo ataque_brujo.jpg
+        let srcAtaque = (generoJugador === "hombre") ? "ataque.jpg" : "ataque_brujo.jpg"; // Invertido al jugador
+        let srcNormal = (generoJugador === "hombre") ? "Bruja.jpg" : "brujo.jpg";
+
+        enemyImg.src = srcAtaque;
+        enemyImg.classList.add('attack-enemy');
+
+        setTimeout(() => {
+            // Impacto EN TI
+            playerImg.classList.add('hit-red', 'shake');
+            escudoJugador -= danio;
+            if(escudoJugador < 0) escudoJugador = 0;
+            actualizarBarras();
+            escribirMensaje(`¡Te da! Pierdes -${danio} de escudo.`);
+
+            // Limpieza
+            setTimeout(() => {
+                enemyImg.src = srcNormal;
+                enemyImg.classList.remove('attack-enemy');
+                playerImg.classList.remove('hit-red', 'shake');
+                
+                callbackCuandoTermine();
+            }, 1000);
+        }, 800);
+    }
+
+    function actualizarBarras() {
+        // Tu Barra
+        document.getElementById('player-shield-val').innerText = escudoJugador;
+        let pctPlayer = (escudoJugador / 15) * 100;
+        document.getElementById('player-bar').style.width = pctPlayer + "%";
+        
+        // Barra Enemiga
+        document.getElementById('enemy-shield-val').innerText = escudoEnemigo;
+        let pctEnemy = (escudoEnemigo / 15) * 100;
+        document.getElementById('enemy-bar').style.width = pctEnemy + "%";
+    }
+
+    // --- 3. FINAL DEL JUEGO ---
+    function finalizarJuego() {
+        document.getElementById('battle-screen').classList.remove('active');
+        document.getElementById('end-screen').classList.add('active');
+
+        let titulo = document.getElementById('titulo-final');
+        let mensaje = document.getElementById('mensaje-final');
+        let fondoFinal = document.getElementById('end-screen');
+
+        if (escudoEnemigo === 0 && escudoJugador > 0) {
+            // GANASTE
+            titulo.innerText = "🏆 ¡VICTORIA MAGISTRAL! 🏆";
+            titulo.style.color = "#FFD700";
+            mensaje.innerHTML = "¡Has destrozado el escudo del rival!";
+            fondoFinal.style.backgroundImage = "url('Bosque_mágico.jpg')";
+        } else if (escudoJugador === 0) {
+            // PERDISTE
+            titulo.innerText = "💀 HAS SIDO DERROTADO 💀";
+            titulo.style.color = "#ff3333";
+            mensaje.innerHTML = "Tu escudo se rompió ante el poder del enemigo.";
+            fondoFinal.style.background = "#220000"; // Rojo oscuro
+            fondoFinal.style.backgroundImage = "none";
+        } else {
+            // EMPATE / SOBREVIVIERON
+            titulo.innerText = "⚖️ TABLAS ⚖️";
+            titulo.style.color = "#aaa";
+            mensaje.innerHTML = "Ambos escudos resistieron.<br>El duelo termina en empate.";
+            fondoFinal.style.background = "#111";
+            fondoFinal.style.backgroundImage = "none";
+        }
+    }
+
+    function escribirMensaje(texto) {
+        document.getElementById('mensaje-juego').innerHTML = texto;
+    }
+</script>
+
+</body>
+</html>
